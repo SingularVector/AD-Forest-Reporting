@@ -1,33 +1,34 @@
 # AD Forest Reporting
 
-PowerShell tools for Active Directory forest inventory and health reporting.
+Generate a standalone HTML inventory of an Active Directory Domain Services forest with one PowerShell command. The report gives you a point-in-time view of sites, functional levels, FSMO role holders, domain controllers and global catalogs for a handover or migration.
 
-AD Forest Reporting starts with a read-only inventory of an existing Active Directory Domain Services forest. The first deliverable will collect the details an engineer needs for a handover or migration and produce a standalone HTML report plus a structured JSON snapshot.
+## Run an inventory
 
-## First milestone
+For live collection, use Windows PowerShell 5.1 or PowerShell 7 on Windows with the RSAT ActiveDirectory module installed. Run with an account that can read the target forest and its domains. Supply a domain controller in the forest as the starting point.
 
-- Discover the forest from an explicitly specified domain controller.
-- Record the forest and domain functional levels, sites, domain controllers, global catalogs, and FSMO role holders.
-- Query each domain explicitly and identify any domain the collector could not query.
-- Render HTML from the JSON snapshot so the report can be regenerated without another connection to Active Directory.
+```powershell
+./Get-ADForestInventory.ps1 -Server dc01.example.test
+```
 
-An inventory describes the topology and role assignments. Future health reports will collect separate evidence for questions about replication and DNS.
+Open `AD-Forest-Inventory.html` in a browser. It works offline and includes its styling. Select a domain heading to collapse or expand that domain. To choose another output location and save the underlying inventory as JSON in the same run:
 
-## Design
+```powershell
+./Get-ADForestInventory.ps1 -Server dc01.example.test `
+    -OutputPath ./forest.html -JsonPath ./forest.json
+```
 
-Keep inventory collection and HTML rendering separate. The proposed first entry points are:
+Paths are relative to the current directory. Use an existing parent directory. An existing output file at the selected path is overwritten.
 
-| Command | Purpose |
-| --- | --- |
-| `Get-ADForestInventory.ps1` | Collect inventory and write the JSON snapshot. |
-| `Export-ADForestInventoryReport.ps1` | Read the snapshot and write a standalone HTML report. |
+The script stops if forest discovery fails. If a domain query fails, the script records the error in that domain's section and continues collecting the rest of the forest. Check coverage at the top before interpreting the observed controller and global catalog counts.
 
-The JSON snapshot is the interface between the two scripts. Keep the entry points thin and extract shared PowerShell functions into a private module when the inventory and first health check need the same discovery or error-handling code. The collection command will require the ActiveDirectory module and directory read access. The renderer will work offline from a saved snapshot.
+## Try it without Active Directory
 
-## Status
+The demo works in PowerShell on macOS, Linux and Windows without RSAT. It uses a synthetic two-domain forest with one unavailable domain so you can see how partial coverage appears.
 
-The project is at the design stage. The first implementation will be checked with a synthetic two-domain snapshot and then against a lab forest, including a run where a domain cannot be reached.
+```powershell
+./Get-ADForestInventory.ps1 -Demo -OutputPath ./demo.html
+```
 
-## License
+## Design and scope
 
-Released under the [MIT License](LICENSE).
+Collection and HTML rendering are functions inside the same script. Both the report and optional versioned JSON snapshot use the same data. The collector queries domain controllers once per domain. The inventory is read-only. Replication and DNS health checks are future work.
